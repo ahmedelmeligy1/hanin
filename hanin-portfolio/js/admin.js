@@ -592,38 +592,46 @@
     btn.disabled = true;
     barMsg('Publishing…');
 
-    /* photos go up a few at a time so no single upload is too large */
-    var batches = [];
-    var batch = [];
-    var chars = 0;
-    state.pending.forEach(function (p) {
-      if (chars + p.base64.length > 2000000 && batch.length) {
-        batches.push(batch);
-        batch = [];
-        chars = 0;
-      }
-      batch.push({ name: p.file, data: p.base64 });
-      chars += p.base64.length;
+    /* one request when the photos fit in it, so the site changes in a single
+       commit; otherwise the photos go up a few at a time and the page last */
+    var images = state.pending.map(function (p) {
+      return { name: p.file, data: p.base64 };
     });
-    if (batch.length) batches.push(batch);
+    var totalChars = images.reduce(function (n, img) { return n + img.data.length; }, 0);
+    var htmlPayload = textChanged ? html : null;
+    var requests;
+
+    if (totalChars <= 2200000) {
+      requests = [{ images: images, html: htmlPayload, deletes: state.removed }];
+    } else {
+      var batches = [];
+      var batch = [];
+      var chars = 0;
+      images.forEach(function (img) {
+        if (chars + img.data.length > 2000000 && batch.length) {
+          batches.push(batch);
+          batch = [];
+          chars = 0;
+        }
+        batch.push(img);
+        chars += img.data.length;
+      });
+      if (batch.length) batches.push(batch);
+      requests = batches.map(function (group) { return { images: group }; });
+      requests.push({ html: htmlPayload, deletes: state.removed });
+    }
 
     var chain = Promise.resolve();
-    batches.forEach(function (group, i) {
+    requests.forEach(function (payload, i) {
       chain = chain.then(function () {
-        if (batches.length > 1) {
-          barMsg('Publishing photos ' + (i + 1) + ' of ' + batches.length + '…');
+        if (requests.length > 1) {
+          barMsg('Publishing ' + (i + 1) + ' of ' + requests.length + '…');
         }
-        return post('api/publish', { images: group });
+        return post('api/publish', payload);
       });
     });
 
-    chain.then(function () {
-      barMsg('Publishing the page…');
-      return post('api/publish', {
-        html: textChanged ? html : null,
-        deletes: state.removed
-      });
-    }).then(function (out) {
+    chain.then(function (out) {
       state.cases = cases;
       state.html = html;
       state.baseline = html;
