@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Site admin &mdash; Dr. Hanin Elmligy</title>
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+
+<header class="ad-top">
+  <a class="ad-brand" href="./">Dr. Hanin Elmligy <span>admin</span></a>
+  <div class="ad-who" id="who"></div>
+</header>
+
+<main class="ad-wrap">
+
+  <!-- ===== sign in ===== -->
+  <section class="ad-gate" id="gate">
+    <h1>Site admin</h1>
+    <p class="ad-sub">ادخل بحساب GitHub بتاعك، وبعد كده ترفع صور الحالات وتعدّل النبذة والخبرة من هنا. الموقع بيتحدّث لوحده.</p>
+    <button class="ad-btn" id="signInBtn" type="button">Sign in with GitHub</button>
+
+    <div class="ad-device" id="deviceBox" hidden>
+      <p class="ad-lbl">Enter this code on GitHub:</p>
+      <div class="ad-code" id="deviceCode">&mdash;</div>
+      <div class="ad-row">
+        <button class="ad-btn ghost" id="copyCode" type="button">Copy code</button>
+        <a class="ad-btn ghost" href="https://github.com/login/device" target="_blank" rel="noopener">Open GitHub</a>
+      </div>
+      <p class="ad-hint" id="deviceHint">Waiting for you to approve&hellip;</p>
+    </div>
+
+    <details class="ad-details" id="patBox">
+      <summary>Or paste a GitHub token</summary>
+      <div class="ad-row">
+        <input id="patInput" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
+        <button class="ad-btn ghost" id="patBtn" type="button">Use token</button>
+      </div>
+      <p class="ad-hint">A token for the <b>hanin</b> repository with <b>Contents: read and write</b>.</p>
+    </details>
+  </section>
+
+  <!-- ===== editor ===== -->
+  <div id="editor" hidden>
+
+    <section class="ad-card">
+      <h2>Clinical cases <span class="ad-count" id="casesCount"></span></h2>
+      <p class="ad-hint">الصور الجديدة بتنزل في الآخر. دوس على &times; عشان تشيل صورة، والاسم تحت كل صورة بيتحطّ في وصفها للبحث.</p>
+      <div class="ad-grid" id="casesMain"></div>
+      <div class="ad-actions">
+        <label class="ad-btn ghost" for="fileMain">Add photos</label>
+        <input id="fileMain" type="file" accept="image/*" multiple hidden>
+      </div>
+      <h3 class="ad-h3">Small row under the gallery</h3>
+      <p class="ad-hint">الصف الصغير اللي تحت الصور الكبيرة.</p>
+      <div class="ad-grid ad-grid-sm" id="casesMore"></div>
+      <div class="ad-actions">
+        <label class="ad-btn ghost" for="fileMore">Add photos</label>
+        <input id="fileMore" type="file" accept="image/*" multiple hidden>
+      </div>
+    </section>
+
+    <section class="ad-card">
+      <h2>About / bio</h2>
+      <p class="ad-hint">كل باراجراف في خانة. النص ده هو اللي في قسم About Me.</p>
+      <div id="bioList"></div>
+      <div class="ad-actions"><button class="ad-btn ghost" id="addBio" type="button">Add paragraph</button></div>
+    </section>
+
+    <section class="ad-card">
+      <h2>Education</h2>
+      <div id="eduList"></div>
+      <div class="ad-actions"><button class="ad-btn ghost" id="addEdu" type="button">Add entry</button></div>
+    </section>
+
+    <section class="ad-card">
+      <h2>Experience</h2>
+      <p class="ad-hint">الخبرة: كل وظيفة ليها عنوان وسطر تحتيه، والنقط كل واحدة في سطر.</p>
+      <div id="expList"></div>
+      <div class="ad-actions"><button class="ad-btn ghost" id="addExp" type="button">Add entry</button></div>
+    </section>
+
+    <p class="ad-foot">Everything here is saved to the site's own files on GitHub when you press Publish. Vercel rebuilds the site by itself, usually in under a minute.</p>
+  </div>
+</main>
+
+<div class="ad-bar" id="bar" hidden>
+  <span class="ad-bar-msg" id="barMsg">No changes yet</span>
+  <button class="ad-btn" id="publishBtn" type="button">Publish</button>
+</div>
+
+<script src="js/admin.js"></script>
+</body>
+</html>

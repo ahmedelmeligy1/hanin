@@ -72,3 +72,42 @@ Open css/style.css and edit the values at the top under :root.
   --navy      the dark blue
   --blue      the lighter blue
   --ink       the body text colour
+
+
+Editing the site without code (dashboard)
+-----------------------------------------
+Open   https://hanin-portfolio-six.vercel.app/admin.html
+and sign in with the GitHub account that owns this repo (ahmedelmeligy1).
+
+From there you can:
+  - upload new clinical case photos - they are resized to at most 1000x1400,
+    turned into JPEG and added to the end of the gallery
+  - remove a photo
+  - edit the About Me paragraphs, the Education block and the Experience block
+
+Press Publish when you are done. The dashboard writes the changes into
+index.html and images/ in the repo and Vercel rebuilds the site by itself,
+usually in under a minute.
+
+The first sign-in shows a short code: type it at github.com/login/device while
+signed in to GitHub. After that the browser remembers the sign-in.
+To sign out: press "Sign out" in the dashboard, or remove the app at
+https://github.com/settings/applications
+
+Files the dashboard uses: admin.html, css/admin.css, js/admin.js and
+api/gh.js (a small relay for GitHub's device login). The public page does not
+load any of them, so the site itself is exactly the same as before.
+
+
+Backup of the site before the dashboard
+---------------------------------------
+Kept in the repo:
+  branch  backup/pre-admin
+  tag     backup-pre-admin-2026-12-28
+and as a zip outside GitHub: hanin-site-backup-2026-12-28.zip in Google Drive.
+
+To put that version back on the live site:
+  git checkout main
+  git reset --hard backup/pre-admin
+  git push --force origin main
+Vercel then rebuilds the old version.
