@@ -1,11 +1,12 @@
 /* Dr. Hanin Elmligy - site admin
    ------------------------------
    Reads index.html, lets you change the bio, education, experience and the
-   clinical case photos, then commits the result (plus any new photos) straight
-   to the GitHub repo. Vercel rebuilds the site from that commit by itself.
+   clinical case photos, then sends the result to this site's own server,
+   which commits it to the GitHub repo. Vercel rebuilds the site from that
+   commit by itself.
 
-   Nothing secret lives in this file: writing needs a GitHub token, and the
-   token only ever exists in this browser's localStorage. */
+   Nothing secret lives in this file: the password is checked on the server,
+   and the GitHub token never leaves it. */
 
 (function () {
   'use strict';
@@ -16,15 +17,12 @@
   var BRANCH = 'main';
   var DIR = 'hanin-portfolio';          /* the site folder inside the repo */
 
-  var TOKEN_KEY = 'hanin_admin_token';
   var DRAFT_KEY = 'hanin_admin_draft';
 
   /* photos are resized down to this before they are committed */
   var MAX_W = 1000, MAX_H = 1400, QUALITY = 0.8;
 
   var state = {
-    token: '',
-    login: '',
     html: '',
     baseline: '',
     bio: [],
@@ -56,61 +54,40 @@
     return btoa(bin);
   }
 
-  /* ---------- GitHub ---------- */
-  function token() { return state.token || localStorage.getItem(TOKEN_KEY) || ''; }
-  function setToken(t) {
-    state.token = t || '';
-    if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY);
+  /* ---------- this site's own server ---------- */
+  function errorText(status, data) {
+    var code = data && data.error;
+    if (code === 'bad_password') return 'الباسورد غلط';
+    if (code === 'too_many') return 'محاولات غلط كتير. استنى ربع ساعة وجرب تاني.';
+    if (code === 'not_signed_in') return 'الجلسة خلصت. ادخل تاني بالباسورد.';
+    if (code === 'weak_password') return 'الباسورد الجديد قصير. خليه 10 حروف على الأقل.';
+    if (code === 'too_big') return 'الرفعة كبيرة أوي. جرب صور أقل في المرة.';
+    if (code === 'auth_unavailable' || code === 'publish_failed') {
+      return 'السيرفر مش قادر يوصل للموقع دلوقتي. جرب تاني بعد شوية.';
+    }
+    return code ? ('حصل خطأ: ' + code) : ('حصل خطأ (' + status + ')');
   }
 
-  function api(method, path, body) {
-    return fetch('https://api.github.com' + path, {
-      method: method,
-      headers: {
-        'Authorization': 'token ' + token(),
-        'Accept': 'application/vnd.github+json',
-        'Content-Type': 'application/json'
-      },
-      body: body ? JSON.stringify(body) : undefined
+  function post(path, payload) {
+    return fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(payload || {})
     }).then(function (r) {
       return r.text().then(function (txt) {
         var data = null;
         try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = null; }
-        if (!r.ok) {
-          throw new Error((data && data.message) ? data.message : ('GitHub said ' + r.status));
-        }
-        return data;
+        if (!r.ok) throw new Error(errorText(r.status, data));
+        return data || {};
       });
     });
   }
 
-  /* the small relay on this site that lets the browser talk to GitHub's
-     device-login endpoints (they do not allow cross-site calls) */
-  function relay(payload) {
-    return fetch('api/gh', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    }).then(function (r) {
-      return r.text().then(function (txt) {
-        var data = null;
-        try { data = JSON.parse(txt); } catch (e) { data = null; }
-        if (!data) throw new Error('the sign-in helper is not available');
-        return data;
-      });
-    });
-  }
-
-  function verify() {
-    return api('GET', '/user').then(function (user) {
-      return api('GET', '/repos/' + OWNER + '/' + REPO).then(function (repo) {
-        if (!repo.permissions || !repo.permissions.push) {
-          throw new Error(user.login + ' cannot edit ' + OWNER + '/' + REPO);
-        }
-        state.login = user.login;
-        return user.login;
-      });
-    });
+  function session() {
+    return fetch('api/session', { cache: 'no-store', credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .catch(function () { return { signedIn: false }; });
   }
 
   /* ---------- reading the page we already have ---------- */
@@ -615,51 +592,38 @@
     btn.disabled = true;
     barMsg('Publishing…');
 
-    var base = '/repos/' + OWNER + '/' + REPO;
+    /* photos go up a few at a time so no single upload is too large */
+    var batches = [];
+    var batch = [];
+    var chars = 0;
+    state.pending.forEach(function (p) {
+      if (chars + p.base64.length > 2000000 && batch.length) {
+        batches.push(batch);
+        batch = [];
+        chars = 0;
+      }
+      batch.push({ name: p.file, data: p.base64 });
+      chars += p.base64.length;
+    });
+    if (batch.length) batches.push(batch);
 
-    api('GET', base + '/git/ref/heads/' + BRANCH).then(function (ref) {
-      var head = ref.object.sha;
-      return api('GET', base + '/git/commits/' + head).then(function (commit) {
-        var tree = [];
-        var chain = Promise.resolve();
-
-        state.pending.forEach(function (p) {
-          chain = chain.then(function () {
-            return api('POST', base + '/git/blobs', { content: p.base64, encoding: 'base64' })
-              .then(function (blob) {
-                tree.push({ path: DIR + '/images/' + p.file, mode: '100644', type: 'blob', sha: blob.sha });
-              });
-          });
-        });
-
-        if (textChanged) {
-          chain = chain.then(function () {
-            return api('POST', base + '/git/blobs', { content: b64(html), encoding: 'base64' })
-              .then(function (blob) {
-                tree.push({ path: DIR + '/index.html', mode: '100644', type: 'blob', sha: blob.sha });
-              });
-          });
+    var chain = Promise.resolve();
+    batches.forEach(function (group, i) {
+      chain = chain.then(function () {
+        if (batches.length > 1) {
+          barMsg('Publishing photos ' + (i + 1) + ' of ' + batches.length + '…');
         }
-
-        state.removed.forEach(function (file) {
-          tree.push({ path: DIR + '/images/' + file, mode: '100644', type: 'blob', sha: null });
-        });
-
-        return chain.then(function () {
-          return api('POST', base + '/git/trees', { base_tree: commit.tree.sha, tree: tree });
-        }).then(function (newTree) {
-          return api('POST', base + '/git/commits', {
-            message: commitMessage(),
-            tree: newTree.sha,
-            parents: [head]
-          });
-        }).then(function (made) {
-          return api('PATCH', base + '/git/refs/heads/' + BRANCH, { sha: made.sha }).then(function () {
-            return made.sha;
-          });
-        });
+        return post('api/publish', { images: group });
       });
-    }).then(function (sha) {
+    });
+
+    chain.then(function () {
+      barMsg('Publishing the page…');
+      return post('api/publish', {
+        html: textChanged ? html : null,
+        deletes: state.removed
+      });
+    }).then(function (out) {
       state.cases = cases;
       state.html = html;
       state.baseline = html;
@@ -667,7 +631,7 @@
       state.removed = [];
       localStorage.removeItem(DRAFT_KEY);
       renderAll();
-      barMsg('Published (' + sha.slice(0, 7) + '). The live site updates in about a minute — ' +
+      barMsg('Published (' + esc(out.short || '') + '). The live site updates in about a minute — ' +
         '<a href="./?v=' + Date.now() + '" target="_blank" rel="noopener">open it</a>', 'ok');
       btn.disabled = true;
     }).catch(function (e) {
@@ -702,63 +666,53 @@
   /* ---------- sign in ---------- */
   function signIn() {
     var btn = $('#signInBtn');
+    var input = $('#pwInput');
+    var hint = $('#loginHint');
+    var pw = input.value;
+    if (!pw) { hint.textContent = 'اكتب الباسورد الأول.'; input.focus(); return; }
     btn.disabled = true;
-    $('#deviceBox').hidden = false;
-    $('#deviceCode').textContent = '…';
-    $('#deviceHint').textContent = 'Starting GitHub sign-in…';
-
-    relay({ action: 'start' }).then(function (start) {
-      if (!start || !start.user_code) throw new Error('no code from GitHub');
-
-      $('#deviceCode').textContent = start.user_code;
-      $('#deviceHint').textContent = 'Waiting for you to approve…';
-
-      var wait = (start.interval || 5) * 1000;
-      var until = Date.now() + (start.expires_in || 900) * 1000;
-
-      function poll() {
-        if (Date.now() > until) throw new Error('the code expired — press Sign in again');
-        return sleep(wait).then(function () {
-          return relay({ action: 'poll', device_code: start.device_code });
-        }).then(function (r) {
-          if (r.access_token) {
-            setToken(r.access_token);
-            return startApp();
-          }
-          if (r.error === 'authorization_pending') return poll();
-          if (r.error === 'slow_down') { wait += 5000; return poll(); }
-          throw new Error(r.error_description || r.error || 'sign-in failed');
-        });
-      }
-
-      return poll();
+    hint.textContent = 'بيدخل…';
+    post('api/login', { password: pw }).then(function () {
+      input.value = '';
+      hint.textContent = '';
+      return startApp();
     }).catch(function (e) {
-      $('#deviceHint').textContent = 'Could not sign in: ' + e.message +
-        '. You can paste a token below instead.';
-      $('#deviceBox').hidden = false;
+      hint.textContent = e.message;
     }).then(function () {
       btn.disabled = false;
     });
   }
 
-  function useToken(value) {
-    var v = String(value || '').trim();
-    if (!v) return;
-    setToken(v);
-    verify().then(function (login) {
-      return startApp().then(function () {
-        $('#deviceBox').hidden = true;
-        $('#deviceHint').textContent = '';
-      });
+  function signOut() {
+    post('api/logout', {}).catch(function () {}).then(function () { location.reload(); });
+  }
+
+  function changePassword() {
+    var hint = $('#pwHint');
+    var current = $('#pwCurrent').value;
+    var next = $('#pwNew').value;
+    var again = $('#pwAgain').value;
+    if (!current) { hint.textContent = 'اكتب الباسورد الحالي.'; return; }
+    if (next.length < 10) { hint.textContent = 'الباسورد الجديد قصير. خليه 10 حروف على الأقل.'; return; }
+    if (next !== again) { hint.textContent = 'الباسورد الجديد مش زي التاني.'; return; }
+    var btn = $('#pwBtn');
+    btn.disabled = true;
+    hint.textContent = 'بيتغير…';
+    post('api/password', { current: current, next: next }).then(function () {
+      $('#pwCurrent').value = '';
+      $('#pwNew').value = '';
+      $('#pwAgain').value = '';
+      hint.textContent = 'تم. الباسورد اتغير، استخدم الجديد من المرة الجاية.';
     }).catch(function (e) {
-      setToken('');
-      $('#deviceHint').textContent = 'That token did not work: ' + e.message;
-      $('#deviceBox').hidden = false;
+      hint.textContent = e.message;
+    }).then(function () {
+      btn.disabled = false;
     });
   }
 
   function startApp() {
-    return verify().then(function () {
+    return session().then(function (s) {
+      if (!s || !s.signedIn) throw new Error('الجلسة خلصت. ادخل تاني بالباسورد.');
       return loadContent();
     }).then(function () {
       restoreDraft();
@@ -766,16 +720,10 @@
       $('#editor').hidden = false;
       $('#bar').hidden = false;
       $('#who').innerHTML = '';
-      var span = document.createElement('span');
-      span.textContent = 'Signed in as ' + state.login;
-      $('#who').appendChild(span);
       var out = document.createElement('button');
       out.type = 'button';
       out.textContent = 'Sign out';
-      out.addEventListener('click', function () {
-        setToken('');
-        location.reload();
-      });
+      out.addEventListener('click', signOut);
       $('#who').appendChild(out);
       renderAll();
     });
@@ -783,13 +731,11 @@
 
   /* ---------- start ---------- */
   function bind() {
-    $('#signInBtn').addEventListener('click', signIn);
-    $('#copyCode').addEventListener('click', function () {
-      var code = $('#deviceCode').textContent;
-      if (navigator.clipboard) navigator.clipboard.writeText(code);
-      $('#deviceHint').textContent = 'Code copied — paste it on the GitHub page.';
+    $('#loginForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      signIn();
     });
-    $('#patBtn').addEventListener('click', function () { useToken($('#patInput').value); });
+    $('#pwBtn').addEventListener('click', changePassword);
     $('#fileMain').addEventListener('change', function (e) {
       addFiles(e.target.files, false).then(function () { e.target.value = ''; });
     });
@@ -811,11 +757,9 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     bind();
-    if (!token()) return;
-    verify().then(function () { return startApp(); }).catch(function () {
-      setToken('');
-      $('#deviceHint').textContent = 'Your sign-in expired. Press Sign in with GitHub.';
-      $('#deviceBox').hidden = false;
+    session().then(function (s) {
+      if (!s || !s.signedIn) return;
+      startApp().catch(function () { /* stay on the password form */ });
     });
   });
 })();

@@ -19,27 +19,12 @@
   <!-- ===== sign in ===== -->
   <section class="ad-gate" id="gate">
     <h1>Site admin</h1>
-    <p class="ad-sub">ادخل بحساب GitHub بتاعك، وبعد كده ترفع صور الحالات وتعدّل النبذة والخبرة من هنا. الموقع بيتحدّث لوحده.</p>
-    <button class="ad-btn" id="signInBtn" type="button">Sign in with GitHub</button>
-
-    <div class="ad-device" id="deviceBox" hidden>
-      <p class="ad-lbl">Enter this code on GitHub:</p>
-      <div class="ad-code" id="deviceCode">&mdash;</div>
-      <div class="ad-row">
-        <button class="ad-btn ghost" id="copyCode" type="button">Copy code</button>
-        <a class="ad-btn ghost" href="https://github.com/login/device" target="_blank" rel="noopener">Open GitHub</a>
-      </div>
-      <p class="ad-hint" id="deviceHint">Waiting for you to approve&hellip;</p>
-    </div>
-
-    <details class="ad-details" id="patBox">
-      <summary>Or paste a GitHub token</summary>
-      <div class="ad-row">
-        <input id="patInput" type="password" autocomplete="off" spellcheck="false" placeholder="github_pat_...">
-        <button class="ad-btn ghost" id="patBtn" type="button">Use token</button>
-      </div>
-      <p class="ad-hint">A token for the <b>hanin</b> repository with <b>Contents: read and write</b>.</p>
-    </details>
+    <p class="ad-sub">اكتب الباسورد، وبعد كده ترفع صور الحالات وتعدّل النبذة والخبرة من هنا. الموقع بيتحدّث لوحده.</p>
+    <form class="ad-login" id="loginForm" autocomplete="on">
+      <input id="pwInput" type="password" name="password" autocomplete="current-password" placeholder="الباسورد" required>
+      <button class="ad-btn" id="signInBtn" type="submit">دخول</button>
+    </form>
+    <p class="ad-hint ad-hint-center" id="loginHint"></p>
   </section>
 
   <!-- ===== editor ===== -->
@@ -82,7 +67,23 @@
       <div class="ad-actions"><button class="ad-btn ghost" id="addExp" type="button">Add entry</button></div>
     </section>
 
-    <p class="ad-foot">Everything here is saved to the site's own files on GitHub when you press Publish. Vercel rebuilds the site by itself, usually in under a minute.</p>
+    <details class="ad-card ad-pw" id="pwCard">
+      <summary>تغيير الباسورد</summary>
+      <div class="ad-pw-fields">
+        <label for="pwCurrent">الباسورد الحالي</label>
+        <input id="pwCurrent" type="password" autocomplete="current-password">
+        <label for="pwNew">الباسورد الجديد</label>
+        <input id="pwNew" type="password" autocomplete="new-password">
+        <label for="pwAgain">الباسورد الجديد تاني</label>
+        <input id="pwAgain" type="password" autocomplete="new-password">
+        <div class="ad-actions">
+          <button class="ad-btn" id="pwBtn" type="button">تغيير الباسورد</button>
+        </div>
+        <p class="ad-hint" id="pwHint"></p>
+      </div>
+    </details>
+
+    <p class="ad-foot">Everything here is saved to the site's own files when you press Publish. The live site rebuilds by itself, usually in under a minute.</p>
   </div>
 </main>
 
