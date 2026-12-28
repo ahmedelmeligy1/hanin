@@ -298,8 +298,7 @@
     x.setAttribute('aria-label', 'Remove this photo');
     x.innerHTML = '&times;';
     x.addEventListener('click', function () {
-      if (!confirm('Remove this photo from the gallery?')) return;
-      handlers.onRemove();
+      armConfirm(x, handlers.onRemove);
     });
     box.appendChild(x);
 
@@ -422,12 +421,34 @@
     var del = document.createElement('button');
     del.type = 'button'; del.innerHTML = '&times;'; del.title = 'Delete';
     del.addEventListener('click', function () {
-      if (!confirm('Delete this item?')) return;
-      onRemove();
+      armConfirm(del, onRemove);
     });
     wrap.appendChild(del);
 
     return wrap;
+  }
+
+  /* two taps instead of a native confirm() box: works the same on a phone,
+     and no dialog can swallow the tap */
+  function armConfirm(btn, run) {
+    if (btn.dataset.armed === '1') {
+      delete btn.dataset.armed;
+      run();
+      return;
+    }
+    var label = btn.innerHTML, title = btn.title;
+    btn.dataset.armed = '1';
+    btn.classList.add('armed');
+    btn.innerHTML = 'Sure?';
+    btn.title = 'Press again to confirm';
+    setTimeout(function () {
+      if (btn.dataset.armed === '1') {
+        delete btn.dataset.armed;
+        btn.classList.remove('armed');
+        btn.innerHTML = label;
+        btn.title = title;
+      }
+    }, 4000);
   }
 
   function move(arr, i, d) {

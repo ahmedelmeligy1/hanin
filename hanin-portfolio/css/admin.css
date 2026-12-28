@@ -142,6 +142,8 @@ textarea{resize:vertical;min-height:76px}
 }
 .ad-mini button:hover{background:#EEF3FA}
 .ad-mini button:disabled{opacity:.35;cursor:default}
+.ad-mini button.armed{background:#B42318;color:#fff;border-color:#B42318;width:auto;padding:0 8px}
+.ad-thumb .ad-x.armed{background:#B42318;width:auto;padding:0 9px;border-radius:8px;font-size:12px}
 
 /* ---------- publish bar ---------- */
 .ad-bar{
