@@ -195,8 +195,8 @@
     });
   }
 
-  function caseLines(small) {
-    return state.cases.filter(function (c) { return !!c.small === small; }).map(function (c) {
+  function caseLines(small, list) {
+    return (list || state.cases).filter(function (c) { return !!c.small === small; }).map(function (c) {
       var label = c.label || 'Clinical case';
       var attr = ' aria-label="Open ' + esc(label) + '"';
       return '      <button class="case" type="button"' + (small ? '' : ' data-st="zoom"') + attr +
@@ -231,15 +231,15 @@
     return out;
   }
 
-  function buildHtml() {
+  function buildHtml(list) {
     var h = state.html;
     h = region(h, 'bio', state.bio.map(function (p) {
       return '          <p>' + esc(p) + '</p>';
     }), '          ');
     h = region(h, 'edu', eduLines(), '        ');
     h = region(h, 'exp', expLines(), '        ');
-    h = region(h, 'cases', caseLines(false), '      ');
-    h = region(h, 'more', caseLines(true), '      ');
+    h = region(h, 'cases', caseLines(false, list), '      ');
+    h = region(h, 'more', caseLines(true, list), '      ');
     return h;
   }
 
@@ -598,9 +598,17 @@
     return 'Dashboard: ' + (bits.join(', ') || 'update');
   }
 
+  /* the photos waiting to go up are part of the page that gets written */
+  function mergedCases() {
+    return state.cases.concat(state.pending.map(function (p) {
+      return { file: p.file, label: p.label, small: p.small };
+    }));
+  }
+
   function publish() {
     var btn = $('#publishBtn');
-    var html = buildHtml();
+    var cases = mergedCases();
+    var html = buildHtml(cases);
     var textChanged = html !== state.baseline;
     if (!textChanged && !state.pending.length && !state.removed.length) return;
 
@@ -652,6 +660,7 @@
         });
       });
     }).then(function (sha) {
+      state.cases = cases;
       state.html = html;
       state.baseline = html;
       state.pending = [];
