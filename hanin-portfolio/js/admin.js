@@ -639,13 +639,51 @@
       state.removed = [];
       localStorage.removeItem(DRAFT_KEY);
       renderAll();
-      barMsg('Published (' + esc(out.short || '') + '). The live site updates in about a minute — ' +
-        '<a href="./?v=' + Date.now() + '" target="_blank" rel="noopener">open it</a>', 'ok');
+      barMsg('Published (' + esc(out.short || '') + '). Checking the live site…', 'ok');
       btn.disabled = true;
+      watchLive(html, out.short || '');
     }).catch(function (e) {
       barMsg('Could not publish: ' + esc(e.message), 'bad');
       btn.disabled = false;
     });
+  }
+
+  /* ---------- did the live page actually change? ---------- */
+  /* Vercel builds the site after each commit. If it is out of build quota the
+     commit still lands but the page does not change, so watch the live page
+     and say plainly which of the two happened. */
+  function watchLive(html, short) {
+    var started = Date.now();
+    var done = false;
+    var link = ' <a href="./?v=' + Date.now() + '" target="_blank" rel="noopener">open it</a>';
+
+    function settle(ok) {
+      if (done) return;
+      done = true;
+      if (ok) {
+        barMsg('Published (' + esc(short) + '). The live site is updated.' + link, 'ok');
+      } else {
+        barMsg('Published (' + esc(short) + '). The edit is saved, but the live page has not ' +
+          'changed yet - the site updates by itself once Vercel finishes building it.' + link, 'bad');
+      }
+    }
+
+    function check() {
+      if (done) return;
+      fetch('./?live=' + Date.now(), { cache: 'no-store' })
+        .then(function (r) { return r.text(); })
+        .then(function (t) {
+          if (t === html) return settle(true);
+          if (Date.now() - started > 180000) return settle(false);
+          setTimeout(check, 5000);
+        })
+        .catch(function () {
+          if (Date.now() - started > 180000) return settle(false);
+          setTimeout(check, 5000);
+        });
+    }
+
+    setTimeout(check, 6000);
   }
 
   /* ---------- drafts (so a closed tab does not lose typing) ---------- */
